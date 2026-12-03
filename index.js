@@ -1,9 +1,11 @@
 const express = require('express');
+const cors = require('cors');
 const fs = require('fs');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ARCHIVO_DB = './datos.json';
 
+app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -56,7 +58,7 @@ app.get('/', (req, res) => {
         </head>
         <body>
             <div class="card">
-                <h2>💾 Pedidos Guardados (datos.json)</h2>
+                <h2>💾 Pedidos Conectados a App</h2>
                 <form action="/nuevo" method="POST">
                     <input type="text" name="cliente" placeholder="Nombre del cliente" required>
                     <input type="text" name="detalle" placeholder="Pedido (ej. 3x Salteñas)" required>
@@ -82,13 +84,22 @@ app.post('/nuevo', (req, res) => {
     res.redirect('/');
 });
 
+// Nueva ruta API para recibir pedidos desde la App Android
+app.post('/api/pedidos', (req, res) => {
+    const { cliente, detalle } = req.body;
+    if (!cliente || !detalle) return res.status(400).json({ ok: false, error: "Faltan datos" });
+    const pedidos = leerPedidos();
+    const nuevoId = pedidos.length ? Math.max(...pedidos.map(p => p.id)) + 1 : 1;
+    const nuevo = { id: nuevoId, cliente, detalle, estado: "Pendiente" };
+    pedidos.push(nuevo);
+    guardarPedidos(pedidos);
+    res.json({ ok: true, mensaje: `Pedido #${nuevoId} guardado en Node.js`, pedido: nuevo });
+});
+
 app.get('/entregar/:id', (req, res) => {
     const pedidos = leerPedidos();
     const p = pedidos.find(x => x.id === parseInt(req.params.id));
-    if (p) {
-        p.estado = "Entregado";
-        guardarPedidos(pedidos);
-    }
+    if (p) { p.estado = "Entregado"; guardarPedidos(pedidos); }
     res.redirect('/');
 });
 
@@ -104,5 +115,5 @@ app.get('/api/pedidos', (req, res) => {
 });
 
 app.listen(PORT, () => {
-    console.log(`Servidor persistente activo en http://localhost:${PORT}`);
+    console.log(`Servidor activo en puerto ${PORT}`);
 });
